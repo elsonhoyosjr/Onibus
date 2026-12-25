@@ -1,0 +1,18 @@
+{
+  "id": "./",
+  "name": "Meu Ônibus • Macaense",
+  "short_name": "Meu Ônibus",
+  "description": "Horários, itinerários e tarifas da Macaense",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f5ef",
+  "theme_color": "#123b32",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
