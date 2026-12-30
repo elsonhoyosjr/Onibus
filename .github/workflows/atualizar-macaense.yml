@@ -1,0 +1,41 @@
+name: Conferir horários da Macaense
+on:
+  schedule:
+    - cron: "0 6 * * *" # 03h em Brasília
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/atualizar-macaense.yml"]
+permissions: {}
+jobs:
+  confirmar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    strategy:
+      fail-fast: false
+      matrix:
+        site: [macaense-horarios-elson, macaense-horarios-privado]
+    steps:
+      - name: Conferir a atualização persistida das linhas
+        env:
+          SITE: ${{ matrix.site }}
+        run: |
+          python3 - <<'PY'
+          import datetime, json, os, time, urllib.request, zoneinfo
+          url = 'https://' + os.environ['SITE'] + '.junior-hoyos.chatgpt.site/verificacao-diaria'
+          tz = zoneinfo.ZoneInfo('America/Sao_Paulo')
+          for attempt in range(3):
+              try:
+                  with urllib.request.urlopen(url, timeout=45) as response:
+                      data = json.load(response)
+                  today = datetime.datetime.now(tz).date().isoformat()
+                  if (data['ok'] and data['gravado'] and data['linhas'] >= 7
+                          and data['ultimaRotina'] == data['dataBrasilia'] == today):
+                      print(today, data['linhas'], 'linhas verificadas')
+                      break
+                  raise RuntimeError('Verificação diária pendente')
+              except Exception as error:
+                  if attempt == 2:
+                      raise
+                  print(error)
+                  time.sleep(125)
+          PY
