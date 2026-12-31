@@ -1,0 +1,48 @@
+name: Verificar e publicar Android 10.0
+on:
+  push:
+    paths: [".github/workflows/publicar-android-10.yml"]
+permissions:
+  contents: read
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validar assinatura e identidade Android
+        run: |
+          set -eu
+          BT="$ANDROID_HOME/build-tools/35.0.0"
+          APK=Meu_Onibus_Macaense_v10.apk
+          base64 -d android/$APK.b64 > "$APK"
+          echo "7ec403e67b1447367812d023c3d8b5847d9d9aab7c0d7a74d7f8c6e3fa7b2ede  $APK" | sha256sum -c -
+          "$BT/apksigner" verify --verbose --print-certs "$APK" > sign.txt || { cat sign.txt; exit 1; }
+          cat sign.txt
+          grep -F 'certificate SHA-256 digest: c0ef30797ebe46a7d9904de3e365b264686e71e28883efc274c537693a06dc2a' sign.txt
+          "$BT/zipalign" -c 4 "$APK"
+          "$BT/aapt2" dump badging "$APK" > info.txt
+          cat info.txt
+          grep -F "package: name='br.com.elsonhoyos.meuonibus' versionCode='1000'" info.txt
+          grep -F 'launchable-activity:' info.txt
+          unzip -p "$APK" assets/index.html > page.html
+          grep -q 'DhlgtiElJW1' page.html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Android10
+          path: Meu_Onibus_Macaense_v10.apk
+  publicar:
+    needs: validar
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Android10
+      - name: Publicar no GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v10.0 Meu_Onibus_Macaense_v10.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Meu Ônibus • Macaense 10.0" --notes "Android 8 ou posterior. Grade offline, sincronização de horários regulares e cinco quadros especiais de 31/12/2026. Consulte as ressalvas de madrugada no app. Aplicativo independente."
