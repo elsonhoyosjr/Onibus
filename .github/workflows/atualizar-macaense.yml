@@ -2,6 +2,9 @@ name: Conferir horários da Macaense
 on:
   schedule:
     - cron: "0 6 * * *" # 03h em Brasília
+    - cron: "15 6 * * *"
+    - cron: "30 6 * * *"
+    - cron: "0 7 * * *"
   workflow_dispatch:
   push:
     paths: [".github/workflows/atualizar-macaense.yml"]
@@ -31,11 +34,56 @@ jobs:
                   if (data['ok'] and data['gravado'] and data['linhas'] >= 7
                           and data['ultimaRotina'] == data['dataBrasilia'] == today):
                       print(today, data['linhas'], 'linhas verificadas')
+                      with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as f:
+                          print(os.environ['SITE'], today, data['linhas'], 'linhas. Verificação:', data.get('verificadoEm'), file=f)
                       break
                   raise RuntimeError('Verificação diária pendente')
               except Exception as error:
                   if attempt == 2:
+                      print('::error::Falha de sincronização em ' + os.environ['SITE'])
                       raise
                   print(error)
                   time.sleep(125)
+          PY
+  auditoria:
+    if: always() && github.event.schedule == '0 7 * * *'
+    needs: confirmar
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: read
+    steps:
+      - name: Conferir três dias consecutivos de execução agendada
+        env:
+          RESULTADO: ${{ needs.confirmar.result }}
+          TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import datetime as dt, json, os, urllib.request, zoneinfo
+          if os.environ['RESULTADO'] != 'success':
+              print('::error::Falha persistente às 04h. Confira os dois sites e a fonte Macaense.')
+              raise SystemExit(1)
+          tz = zoneinfo.ZoneInfo('America/Sao_Paulo')
+          today = dt.datetime.now(tz).date()
+          url = 'https://api.github.com/repos/' + os.environ['GITHUB_REPOSITORY'] + '/actions/workflows/atualizar-macaense.yml/runs?event=schedule&per_page=100'
+          req = urllib.request.Request(url, headers={'Authorization':'Bearer ' + os.environ['TOKEN']})
+          with urllib.request.urlopen(req, timeout=30) as r:
+              runs = json.load(r)['workflow_runs']
+          days = set()
+          for run in runs:
+              if run['event'] != 'schedule' or run['conclusion'] != 'success' or run['run_attempt'] != 1:
+                  continue
+              start = dt.datetime.fromisoformat(run['run_started_at'].replace('Z','+00:00')).astimezone(tz)
+              end = dt.datetime.fromisoformat(run['updated_at'].replace('Z','+00:00')).astimezone(tz)
+              if start.hour == 3 and end.date() == start.date():
+                  days.add(start.date())
+          streak = 0
+          while today - dt.timedelta(days=streak) in days:
+              streak += 1
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f:
+              print('Dias consecutivos com sucesso nos dois sites entre 03h e 03h59 (Brasília):', streak, file=f)
+              print('Meta atingida' if streak >= 3 else 'Validação em andamento', file=f)
+              print('Datas:', ', '.join(map(str,sorted(days)[-7:])), file=f)
+          if today not in days:
+              print('::warning::Sem sucesso registrado na janela das 03h. Verificação das 04h concluída.')
           PY
