@@ -46,7 +46,7 @@ jobs:
                   time.sleep(125)
           PY
   auditoria:
-    if: always() && github.event.schedule == '0 7 * * *'
+    if: always() && (github.event.schedule == '0 7 * * *' || github.event_name != 'schedule')
     needs: confirmar
     runs-on: ubuntu-latest
     timeout-minutes: 3
@@ -55,13 +55,14 @@ jobs:
     steps:
       - name: Conferir três dias consecutivos de execução agendada
         env:
+          EVENTO: ${{ github.event_name }}
           RESULTADO: ${{ needs.confirmar.result }}
           TOKEN: ${{ github.token }}
         run: |
           python3 - <<'PY'
           import datetime as dt, json, os, urllib.request, zoneinfo
           if os.environ['RESULTADO'] != 'success':
-              print('::error::Falha persistente às 04h. Confira os dois sites e a fonte Macaense.')
+              print('::error::Falha persistente às 04h. Confira os dois sites e a fonte Macaense.' if os.environ['EVENTO']=='schedule' else '::error::Falha no teste dos sites.')
               raise SystemExit(1)
           tz = zoneinfo.ZoneInfo('America/Sao_Paulo')
           today = dt.datetime.now(tz).date()
@@ -77,13 +78,22 @@ jobs:
               end = dt.datetime.fromisoformat(run['updated_at'].replace('Z','+00:00')).astimezone(tz)
               if start.hour == 3 and end.date() == start.date():
                   days.add(start.date())
-          streak = 0
-          while today - dt.timedelta(days=streak) in days:
-              streak += 1
+          def consecutive(dates):
+              count = 0
+              while today - dt.timedelta(days=count) in dates:
+                  count += 1
+              return count
+          yesterday = today - dt.timedelta(days=1)
+          earlier = today - dt.timedelta(days=2)
+          assert consecutive({today, yesterday, earlier}) == 3
+          assert consecutive({today, earlier}) == 1
+          assert consecutive({yesterday}) == 0
+          streak = consecutive(days)
+          print('Dias consecutivos na janela das 03h:', streak)
           with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f:
               print('Dias consecutivos com sucesso nos dois sites entre 03h e 03h59 (Brasília):', streak, file=f)
               print('Meta atingida' if streak >= 3 else 'Validação em andamento', file=f)
               print('Datas:', ', '.join(map(str,sorted(days)[-7:])), file=f)
-          if today not in days:
+          if today not in days and os.environ['EVENTO']=='schedule':
               print('::warning::Sem sucesso registrado na janela das 03h. Verificação das 04h concluída.')
           PY
