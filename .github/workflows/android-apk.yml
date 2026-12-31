@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Compilar e verificar APK Android
+      - name: Compilar pacote para assinatura local
         shell: bash
         run: |
           set -euo pipefail
@@ -26,7 +26,7 @@ jobs:
           assert 'const staticHosting = true;' in s
           assert len(json.loads(s.split('type="application/json">')[1].split('</script>')[0])['routes'])>=7
           s=re.sub(r'<link rel="(?:manifest|icon)"[^>]*>', '',s)
-          s=s.replace('localFile ? APP_ORIGIN : location.href','true ? APP_ORIGIN : location.href')
+          s=s.replace('localFile ? APP_ORIGIN : location.href','APP_ORIGIN')
           s=s.replace('<div class="offline-actions">','<div hidden class="offline-actions" style="display:none">')
           s=s.replace('<head>',"""<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src https://macaense-horarios-elson.junior-hoyos.chatgpt.site">""",1)
           s=re.sub(r'<details><summary>Como colocar na tela inicial do Android.*?</details>','',s)
@@ -37,7 +37,7 @@ jobs:
           PY
           echo 'iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAIAAADdvvtQAAADpUlEQVR4nO3dwW0bVxiF0VGQClyKd4aLcCcuJp2kirSVBQFDiGNryJto7qXP2UnavPfPN4+ENKBePnz+eMCjfrt6AWwTEBEBEREQEQERERARAREREBEBEREQEQERERARAREREBEBEREQEQERERARAREREBEBEREQEQERERARAREREBEBEREQEQERERARAREREBEBEREQkd+vXsDj/vrzj6uX8F/69OXr1Ut4xMvcZyQ+WTff2yppJqCn7+Z7EyVtvAf6Bes5RnbdfgJNDPH/1nwUVZ9A6rlpnkNvQM1Te3+10ygNqHZeF+qcSWNAnZNqUDiZuoAKZ1SlbT51AbGlK6C226tT1ZSKAqqaS7meWRUFxCIBEWkJqOdMXlEysdXngZr/PPSwkibu0nIC3eUp6zk291UR0F133uKUz7trdw0nVkVA5z13PTdbe1wKaGuyiaGdLgVEIQERERARAREREBEBEREQEQERERARAREREBEBEREQEQERERARAREREBEBEREQEQERERARAREREBEBEREQEQERERARAREREBEBEREQEQERERARAREREJGlgBo+lPR9DO10KaBjarIP29rjWEDH2nzvNbe7vYCOwSmftLiv1f+VsTjrpzR5AtFDQEQERERARAREREBEBEREQEQERERARAREREBEBEREQEQERERARAREREBEBEREQERWH6r/5tOXr6+/nHjYfnHNPzIc0D8uw+tv1l6SxTX/3OpL2L9eiZM/vcrimt80GdCZWbddj8U1n7EX0Pkp91yPxTWftBcQVcYCuvcGbbihF9d83lhAtBEQEQERERCRsYDu/XVtw693F9d83lhAtNkL6PwN2nMrL675pL2AjnNTbrsSi2s+YzKg461Zd16JxTW/afhxjtvEt56tWVzzzw0HdLM4/cU1/8jqSxglKgLa+vNhj4a5VQTELgERaQmo4TTeUjKxloAYJSAiRQGVnMkTemZVFNDRNJdmVVPqCog5dQFV3V6F2uZTF9DRN6MehZNpDOionNTlOmdSGtDROq+r1E6jN6CjeGrvrHkOLx8+f7x6DW97pgdo7tKczk31CfRN/xx/WRsBUUtAROafiX5t65XuOd7YOYGICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIyMYDZdRyAhEREBEBEREQEQERERARAREREBEBEREQEQERERARAREREBEBEREQEQERERARAREREBEBEREQEQERERARARH5G5L5uq35AbeUAAAAAElFTkSuQmCC' | base64 -d >res/drawable-nodpi/icon.png
           cat > AndroidManifest.xml <<'XML'
-          <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="br.com.elsonhoyos.meuonibus" android:versionCode="900" android:versionName="9.0">
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="br.com.elsonhoyos.meuonibus" android:versionCode="1000" android:versionName="10.0">
           <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
           <uses-permission android:name="android.permission.INTERNET"/>
           <application android:theme="@android:style/Theme.Material.Light.NoActionBar" android:icon="@drawable/icon" android:label="Meu Ônibus" android:allowBackup="false" android:usesCleartextTraffic="false">
@@ -103,46 +103,6 @@ jobs:
           "$BT/aapt2" link -I "$JAR" --manifest AndroidManifest.xml -A assets -o unsigned.apk res.zip
           zip -qj unsigned.apk dex/classes.dex
           "$BT/zipalign" -f 4 unsigned.apk aligned.apk
-          cat > public.crt <<'CERT'
-          -----BEGIN CERTIFICATE-----
-          MIIEITCCAomgAwIBAgIUaU+ApjfgsW6WgXQL9TOMlwvVOUEwDQYJKoZIhvcNAQEL
-          BQAwIDEeMBwGA1UEAwwVT25pYnVzIEFuZHJvaWQgQmFja3VwMB4XDTI2MTIzMTAx
-          MTUxMloXDTM2MTIyODAxMTUxMlowIDEeMBwGA1UEAwwVT25pYnVzIEFuZHJvaWQg
-          QmFja3VwMIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAonW/gY1vlLL9
-          UIG75LEqq4nIvdIFvlCljmSomDT3bYCkhGRNwSiKbpVfG1AoYhovGeQ3Pv1oqR6J
-          usWJ+CopzkIeJAKNdc71qWKUKbjakZHnJ625RpI5oNW3oE85JNZyerwEyOGKzXn5
-          YgoU55MybQ36CVQA9CmWORxqZYT0kybckD7YunK+9uYwMbGAQU2Ub7Llbz3LehKM
-          N7ROiI6eY9aZokpBhDaL3y204Y4sJ7p++pkT2aV6UwmUR6RJ/jRXptXpRcBLw0vY
-          0viMTcnrz8g0nHGki+LfO1FwxieNPUlXtzXi5/6KSQY6xyvXmBONKFoc8dhUnsZE
-          IWTKC8PHpRzc33Epd+juml+dP/trIaltqh/+MhVe/HvZMxcySND64+ggNRrgISwk
-          fd2PKXRfXR9LtFLjP6to7RKJ7w/fwlFLj53bvD1Fcbde7WSYs19EoSLBhknTmLR5
-          TN40J2f10tIWcdj4HYccVTdug5f3imZcv82t05AFtIwYX+wS9J6FAgMBAAGjUzBR
-          MB0GA1UdDgQWBBQzfguiGLV6kVllukdho0E1RHyOAzAfBgNVHSMEGDAWgBQzfgui
-          GLV6kVllukdho0E1RHyOAzAPBgNVHRMBAf8EBTADAQH/MA0GCSqGSIb3DQEBCwUA
-          A4IBgQCC4FweZ2bttnTDWi/TNICpGPfIIURk9bCKA+OHjJ7Ly4gd2/ZeLhPToLz6
-          ZDv5BPUrXZB4K2BdyDvTTEz76K2XNms9HOSpN0TODrLQSC44rok1bNZBm04as+q/
-          wKTjA5D5tvjGryhTBnJwCE/XRGAyBne3/JoYL9BNgN43JA/I/s2vEgfvU6kncU70
-          ONTMdcO2x4VI2VIMPOkgdDmjbq9uPAZnOnZq6DqhXDWe2cA6LnsLVzYAvzr3ZsX5
-          QHw1zMDQMt/ZO3m7PDQBeGuzKlD+qEEf57luOSvJ9UA7cyi39Qmgbva0AeQQ1JFz
-          N28SjieaVWdmt3zKIy4rVFi0j1Vs/xAQjo6bv0acEh2AO/GiXp6CunoY5A/ZrfF9
-          oPu8iFCRjfNk34tpvlNYkCb+Zw7+YIFKnPW2Ptkqb9T4mLbpi06TDdjT5toEpRlF
-          +Dw7Z4z7jttUTSQxn8JbhWKvCwnF6rqNPoDmvgU3UygrZumhJ+PDAuIX3nDI+emF
-          PNyEFd0=
-          -----END CERTIFICATE-----
-          CERT
-          openssl genrsa -out "$RUNNER_TEMP/sign.pem" 3072 2>/dev/null
-          openssl req -x509 -new -key "$RUNNER_TEMP/sign.pem" -out sign.crt -days 11000 -subj '/CN=Meu Onibus Macaense'
-          openssl pkcs8 -topk8 -inform PEM -outform DER -in "$RUNNER_TEMP/sign.pem" -out "$RUNNER_TEMP/sign.pk8" -nocrypt
-          openssl cms -encrypt -binary -aes-256-cbc -in "$RUNNER_TEMP/sign.pem" -outform DER -out backup.cms public.crt
-          "$BT/apksigner" sign --key "$RUNNER_TEMP/sign.pk8" --cert sign.crt --out Meu_Onibus_Macaense_v9.apk aligned.apk
-          rm "$RUNNER_TEMP/sign.pem" "$RUNNER_TEMP/sign.pk8"
-          "$BT/apksigner" verify --verbose --print-certs Meu_Onibus_Macaense_v9.apk
-          "$BT/aapt2" dump badging Meu_Onibus_Macaense_v9.apk | head -35
-          sha256sum Meu_Onibus_Macaense_v9.apk
-          base64 -w 800 backup.cms | sed 's/^/CMSDATA:/'
-          base64 -w 800 Meu_Onibus_Macaense_v9.apk | sed 's/^/APKDATA:/'
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Meu-Onibus-Android
-          path: Meu_Onibus_Macaense_v9.apk
-          if-no-files-found: error
+          grep -q 'DhlgtiElJW1' assets/index.html
+          sha256sum aligned.apk
+          base64 -w 800 aligned.apk | sed 's/^/APKDATA:/'
